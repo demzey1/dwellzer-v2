@@ -1,0 +1,134 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 222 40% 14%;
+    --card-foreground: 210 40% 98%;
+    --primary: 43 65% 52%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 222 30% 20%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 222 30% 18%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 43 65% 52%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 222 30% 22%;
+    --input: 222 30% 20%;
+    --ring: 43 65% 52%;
+    --radius: 0.75rem;
+  }
+
+  * { @apply border-border; }
+
+  body {
+    @apply bg-navy text-foreground antialiased;
+    background-color: #0f172a;
+    font-family: var(--font-inter, system-ui, sans-serif);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-playfair, Georgia, serif);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0f172a; }
+  ::-webkit-scrollbar-thumb { background: #d4af37; border-radius: 3px; }
+}
+
+@layer components {
+  .dwelzer-card {
+    @apply bg-navy-900/80 border border-gold/20 rounded-xl backdrop-blur-sm;
+  }
+
+  .dwelzer-input {
+    @apply bg-navy-800 border border-navy-700 rounded-lg px-4 py-2.5 text-foreground 
+           placeholder:text-muted-foreground focus:outline-none focus:border-gold focus:ring-1 
+           focus:ring-gold transition-colors duration-150;
+  }
+
+  .btn-gold {
+    @apply bg-gold text-navy-900 font-semibold rounded-lg px-6 py-2.5 
+           hover:bg-gold-400 active:bg-gold-600 transition-all duration-150 
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-outline {
+    @apply border border-gold/50 text-gold rounded-lg px-6 py-2.5 
+           hover:bg-gold/10 transition-all duration-150;
+  }
+
+  .tier-badge {
+    @apply text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider;
+  }
+
+  .tier-DEALING    { @apply bg-slate-700 text-slate-200; }
+  .tier-REALTOR    { @apply bg-blue-800 text-blue-200; }
+  .tier-EXECUTIVE  { @apply bg-purple-800 text-purple-200; }
+  .tier-DIRECTOR   { @apply bg-amber-800 text-amber-200; }
+  .tier-LORD       { @apply bg-gold/20 text-gold border border-gold/40; }
+
+  .portal-tag {
+    @apply text-xs px-2 py-0.5 rounded-full border font-medium;
+  }
+
+  .status-PENDING    { @apply bg-yellow-900/40 text-yellow-300 border-yellow-700; }
+  .status-CONFIRMED  { @apply bg-blue-900/40 text-blue-300 border-blue-700; }
+  .status-ACTIVE     { @apply bg-green-900/40 text-green-300 border-green-700; }
+  .status-COMPLETED  { @apply bg-emerald-900/40 text-emerald-300 border-emerald-700; }
+  .status-CANCELLED  { @apply bg-red-900/40 text-red-300 border-red-700; }
+  .status-PUBLISHED  { @apply bg-green-900/40 text-green-300 border-green-700; }
+  .status-DRAFT      { @apply bg-gray-800/40 text-gray-400 border-gray-600; }
+  .status-LIVE       { @apply bg-red-900/40 text-red-300 border-red-700; }
+  .status-HELD       { @apply bg-orange-900/40 text-orange-300 border-orange-700; }
+  .status-RELEASED   { @apply bg-emerald-900/40 text-emerald-300 border-emerald-700; }
+  .status-DISPUTED   { @apply bg-red-900/60 text-red-200 border-red-600; }
+}
+
+@layer utilities {
+  .gold-gradient {
+    background: linear-gradient(135deg, #d4af37 0%, #f0d060 50%, #d4af37 100%);
+  }
+
+  .navy-gradient {
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  }
+
+  .glass {
+    background: rgba(15, 23, 42, 0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .gold-text {
+    background: linear-gradient(135deg, #d4af37, #f0d060);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
+
+/* ── Additional Navy shades ── */
+.bg-navy-800 { background-color: #1e293b; }
+.bg-navy-700 { background-color: #334155; }
+.border-navy-700 { border-color: #334155; }
+
+/* ── Card hover lift ── */
+.dwelzer-card-hover {
+  @apply hover:-translate-y-1 hover:border-gold/40 transition-all duration-200;
+  --tw-shadow: 0 0 15px rgba(212, 175, 55, 0.15);
+}
+.dwelzer-card-hover:hover {
+  box-shadow: 0 0 15px rgba(212, 175, 55, 0.15);
+}
+
+/* ── Shadow gold ── */
+.shadow-gold {
+  box-shadow: 0 0 15px rgba(212, 175, 55, 0.15);
+}

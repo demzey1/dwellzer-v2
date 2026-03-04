@@ -1,0 +1,861 @@
+// DWELLZER — PRISMA SCHEMA
+// Production: Full Data Layer
+// PostgreSQL · Prisma ORM · Strict FK enforcement
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserTier {
+  DEALING
+  REALTOR
+  EXECUTIVE
+  DIRECTOR
+  LORD
+}
+
+enum KycStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_MORE_INFO
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  LISTED
+  SOLD
+  DELISTED
+  REMOVED
+  REJECTED
+}
+
+enum LocationPrecision {
+  APPROXIMATE
+  EXACT
+}
+
+enum ListingType {
+  BUY
+  RENT
+}
+
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  LAND
+  COMMERCIAL
+  VILLA
+  OFFICE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum EscrowStatus {
+  PENDING
+  FUNDED
+  HELD
+  RELEASED
+  DISPUTED
+  RESOLVED
+  REFUNDED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum AuctionStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+  CLOSING
+  ENDED
+  COMPLETED
+  CANCELLED
+}
+
+enum MarketplaceItemStatus {
+  DRAFT
+  PENDING_MODERATION
+  PUBLISHED
+  SOLD
+  ARCHIVED
+}
+
+enum MarketplaceItemType {
+  STANDARD
+  AUCTION
+}
+
+enum LegalEntryType {
+  LAWYER
+  LEGAL_INFO
+}
+
+enum LegalEntryStatus {
+  PENDING_MODERATION
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+enum DisputeStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum AnnouncementTarget {
+  ALL
+  USERS
+  ADMINS
+}
+
+enum TransactionType {
+  ESCROW_CREATED
+  ESCROW_FUNDED
+  ESCROW_HELD
+  ESCROW_RELEASED
+  ESCROW_DISPUTED
+  ESCROW_RESOLVED
+  ESCROW_REFUNDED
+  ESCROW_CANCELLED
+  BID_PLACED
+  BID_OUTBID
+  AUCTION_ENDED
+  AUCTION_CANCELLED
+  BOOKING_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+  BOOKING_COMPLETED
+  KYC_INITIATED
+  KYC_APPROVED
+  KYC_REJECTED
+  TIER_UPGRADED
+  ORDER_CREATED
+  ORDER_PAID
+  LISTING_SOLD
+}
+
+// ─────────────────────────────────────────
+// USER & AUTH
+// ─────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  phone         String?
+  avatar        String?
+  passwordHash  String?
+  role          UserRole  @default(USER)
+  tier          UserTier  @default(DEALING)
+  kycStatus     KycStatus @default(NOT_SUBMITTED)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts               Account[]
+  sessions               Session[]
+  kycVerifications       KycVerification[]
+  realEstateListings     RealEstateListing[]
+  hotels                 Hotel[]
+  shortlets              Shortlet[]
+  bookings               Booking[]            @relation("GuestBookings")
+  hostedBookings         Booking[]            @relation("HostBookings")
+  marketplaceItems       MarketplaceItem[]
+  auctions               Auction[]            @relation("AuctionSeller")
+  bids                   AuctionBid[]
+  legalEntries           LegalEntry[]
+  escrowsAsBuyer         EscrowTransaction[]  @relation("EscrowBuyer")
+  escrowsAsSeller        EscrowTransaction[]  @relation("EscrowSeller")
+  messagesSent           Message[]            @relation("MessageSender")
+  chatRooms              ChatRoomParticipant[]
+  transactionLogs        TransactionLog[]
+  subscriptions          Subscription[]
+  orders                 Order[]
+  disputesAsUser         Dispute[]            @relation("DisputeUser")
+  disputeMessages        DisputeMessage[]     @relation("DisputeMessageAuthor")
+  listingsApproved       RealEstateListing[]  @relation("ListingApprovedBy")
+  listingsRemoved        RealEstateListing[]  @relation("ListingRemovedBy")
+  kycReviewed            KycVerification[]    @relation("KycReviewedBy")
+  announcements          Announcement[]
+
+  @@index([email])
+  @@index([role])
+  @@index([tier])
+  @@index([kycStatus])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────────
+// SUBSCRIPTIONS
+// ─────────────────────────────────────────
+
+model Subscription {
+  id         String    @id @default(cuid())
+  userId     String
+  tier       UserTier
+  startedAt  DateTime  @default(now())
+  expiresAt  DateTime?
+  isActive   Boolean   @default(true)
+  paymentRef String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tier])
+}
+
+// ─────────────────────────────────────────
+// KYC VERIFICATION
+// ─────────────────────────────────────────
+
+model KycVerification {
+  id              String    @id @default(cuid())
+  userId          String
+  veriffSessionId String?   @unique
+  status          KycStatus @default(PENDING)
+  documentType    String?
+  documentCountry String?
+  documentUrl     String?
+  selfieUrl       String?
+  submittedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  reviewedById    String?
+  expiresAt       DateTime?
+  rejectionReason String?
+  adminNotes      String?
+  rawPayload      Json?
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("KycReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@index([veriffSessionId])
+}
+
+// ─────────────────────────────────────────
+// REAL ESTATE
+// ─────────────────────────────────────────
+
+model RealEstateListing {
+  id                String            @id @default(cuid())
+  ownerId           String
+  title             String
+  description       String            @db.Text
+  type              ListingType
+  propertyType      PropertyType
+  status            ListingStatus     @default(DRAFT)
+  isDemo            Boolean           @default(false)
+  price             Decimal           @db.Decimal(18, 2)
+  currency          String            @default("NGN")
+  address           String
+  city              String
+  state             String
+  country           String
+  locationLat       Decimal?          @db.Decimal(10, 7)
+  locationLng       Decimal?          @db.Decimal(10, 7)
+  locationLabel     String?
+  locationPrecision LocationPrecision @default(APPROXIMATE)
+  bedrooms          Int?
+  bathrooms         Int?
+  areaSqm           Decimal?          @db.Decimal(10, 2)
+  isFurnished       Boolean           @default(false)
+  amenities         String[]
+  images            String[]
+  approvedById      String?
+  approvedAt        DateTime?
+  rejectionReason   String?
+  soldAt            DateTime?
+  soldToUserId      String?
+  removedById       String?
+  removedAt         DateTime?
+  removedReason     String?
+  moderatedById     String?
+  moderatedAt       DateTime?
+  publishedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  owner              User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  approvedBy         User?              @relation("ListingApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  removedBy          User?              @relation("ListingRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+  escrowTransactions EscrowTransaction[]
+  chatRooms          ChatRoom[]
+  orders             Order[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([isDemo])
+  @@index([type])
+  @@index([city])
+  @@index([price])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// ORDERS (Paystack)
+// ─────────────────────────────────────────
+
+model Order {
+  id                 String      @id @default(cuid())
+  buyerId            String
+  listingId          String
+  status             OrderStatus @default(PENDING)
+  amount             Decimal     @db.Decimal(18, 2)
+  currency           String      @default("NGN")
+  paystackRef        String?     @unique
+  paystackAccessCode String?
+  paidAt             DateTime?
+  failedAt           DateTime?
+  refundedAt         DateTime?
+  metadata           Json?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  buyer   User              @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  listing RealEstateListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@index([buyerId])
+  @@index([listingId])
+  @@index([status])
+  @@index([paystackRef])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// DISPUTES
+// ─────────────────────────────────────────
+
+model Dispute {
+  id           String        @id @default(cuid())
+  userId       String
+  orderId      String?
+  listingId    String?
+  status       DisputeStatus @default(OPEN)
+  subject      String
+  description  String        @db.Text
+  resolvedAt   DateTime?
+  resolvedById String?
+  resolution   String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user     User             @relation("DisputeUser", fields: [userId], references: [id], onDelete: Restrict)
+  messages DisputeMessage[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model DisputeMessage {
+  id        String   @id @default(cuid())
+  disputeId String
+  authorId  String
+  isAdmin   Boolean  @default(false)
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation("DisputeMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([disputeId])
+  @@index([authorId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// ANNOUNCEMENTS
+// ─────────────────────────────────────────
+
+model Announcement {
+  id        String             @id @default(cuid())
+  authorId  String
+  title     String
+  body      String             @db.Text
+  target    AnnouncementTarget @default(ALL)
+  isActive  Boolean            @default(true)
+  expiresAt DateTime?
+  createdAt DateTime           @default(now())
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([authorId])
+  @@index([isActive])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// SITE CONFIG (Branding / About)
+// ─────────────────────────────────────────
+
+model SiteConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+}
+
+// ─────────────────────────────────────────
+// HOTELS
+// ─────────────────────────────────────────
+
+model Hotel {
+  id           String        @id @default(cuid())
+  ownerId      String
+  name         String
+  description  String        @db.Text
+  status       ListingStatus @default(DRAFT)
+  address      String
+  city         String
+  country      String
+  starRating   Int?
+  amenities    String[]
+  images       String[]
+  checkInTime  String?
+  checkOutTime String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rooms     HotelRoom[]
+  bookings  Booking[]
+  chatRooms ChatRoom[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([city])
+}
+
+model HotelRoom {
+  id            String   @id @default(cuid())
+  hotelId       String
+  name          String
+  description   String?
+  capacity      Int
+  pricePerNight Decimal  @db.Decimal(18, 2)
+  currency      String   @default("NGN")
+  images        String[]
+  amenities     String[]
+  isAvailable   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  hotel    Hotel     @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([hotelId])
+  @@index([pricePerNight])
+}
+
+// ─────────────────────────────────────────
+// SHORTLETS
+// ─────────────────────────────────────────
+
+model Shortlet {
+  id            String        @id @default(cuid())
+  ownerId       String
+  title         String
+  description   String        @db.Text
+  status        ListingStatus @default(DRAFT)
+  address       String
+  city          String
+  country       String
+  pricePerNight Decimal       @db.Decimal(18, 2)
+  currency      String        @default("NGN")
+  maxGuests     Int
+  bedrooms      Int
+  bathrooms     Int
+  amenities     String[]
+  images        String[]
+  houseRules    String?
+  minimumNights Int           @default(1)
+  feeStatus     String        @default("UNPAID")   // UNPAID | PAID — listing fee must be paid before PENDING_APPROVAL
+  feePaymentRef String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  bookings  Booking[]
+  chatRooms ChatRoom[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([city])
+  @@index([pricePerNight])
+}
+
+// ─────────────────────────────────────────
+// BOOKINGS
+// ─────────────────────────────────────────
+
+model Booking {
+  id           String        @id @default(cuid())
+  guestId      String
+  hostId       String
+  status       BookingStatus @default(PENDING)
+  checkIn      DateTime
+  checkOut     DateTime
+  guestCount   Int           @default(1)
+  totalAmount  Decimal       @db.Decimal(18, 2)
+  currency     String        @default("NGN")
+  specialNotes String?
+  hotelId      String?
+  hotelRoomId  String?
+  shortletId   String?
+  cancelledAt  DateTime?
+  cancelReason String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  guest             User               @relation("GuestBookings", fields: [guestId], references: [id], onDelete: Restrict)
+  host              User               @relation("HostBookings", fields: [hostId], references: [id], onDelete: Restrict)
+  hotel             Hotel?             @relation(fields: [hotelId], references: [id], onDelete: SetNull)
+  hotelRoom         HotelRoom?         @relation(fields: [hotelRoomId], references: [id], onDelete: SetNull)
+  shortlet          Shortlet?          @relation(fields: [shortletId], references: [id], onDelete: SetNull)
+  escrowTransaction EscrowTransaction?
+
+  @@index([guestId])
+  @@index([hostId])
+  @@index([status])
+  @@index([checkIn, checkOut])
+  @@index([hotelId])
+  @@index([shortletId])
+}
+
+// ─────────────────────────────────────────
+// MARKETPLACE
+// ─────────────────────────────────────────
+
+model MarketplaceItem {
+  id            String                @id @default(cuid())
+  sellerId      String
+  title         String
+  description   String                @db.Text
+  type          MarketplaceItemType
+  status        MarketplaceItemStatus @default(DRAFT)
+  price         Decimal?              @db.Decimal(18, 2)
+  currency      String                @default("NGN")
+  category      String
+  condition     String?
+  images        String[]
+  tags          String[]
+  moderatedById String?
+  moderatedAt   DateTime?
+  feeStatus     String        @default("UNPAID")   // UNPAID | PAID
+  feePaymentRef String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  seller             User               @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  auction            Auction?
+  escrowTransactions EscrowTransaction[]
+  chatRooms          ChatRoom[]
+
+  @@index([sellerId])
+  @@index([status])
+  @@index([type])
+  @@index([category])
+  @@index([price])
+}
+
+// ─────────────────────────────────────────
+// AUCTIONS
+// ─────────────────────────────────────────
+
+model Auction {
+  id              String        @id @default(cuid())
+  sellerId        String
+  itemId          String        @unique
+  status          AuctionStatus @default(DRAFT)
+  startingPrice   Decimal       @db.Decimal(18, 2)
+  reservePrice    Decimal?      @db.Decimal(18, 2)
+  currentBid      Decimal?      @db.Decimal(18, 2)
+  bidIncrement    Decimal       @db.Decimal(18, 2) @default(1)
+  currency        String        @default("NGN")
+  startTime       DateTime
+  endTime         DateTime
+  antiSnipeResets Int           @default(0)
+  winnerId        String?
+  winningBid      Decimal?      @db.Decimal(18, 2)
+  resolvedAt      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  seller            User               @relation("AuctionSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  item              MarketplaceItem    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  bids              AuctionBid[]
+  escrowTransaction EscrowTransaction?
+
+  @@index([sellerId])
+  @@index([status])
+  @@index([startTime])
+  @@index([endTime])
+}
+
+model AuctionBid {
+  id        String   @id @default(cuid())
+  auctionId String
+  bidderId  String
+  amount    Decimal  @db.Decimal(18, 2)
+  isWinning Boolean  @default(false)
+  placedAt  DateTime @default(now())
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Restrict)
+
+  @@index([auctionId])
+  @@index([bidderId])
+  @@index([amount])
+  @@index([placedAt])
+}
+
+// ─────────────────────────────────────────
+// ESCROW
+// ─────────────────────────────────────────
+
+model EscrowTransaction {
+  id              String       @id @default(cuid())
+  buyerId         String
+  sellerId        String
+  status          EscrowStatus @default(PENDING)
+  amount          Decimal      @db.Decimal(18, 2)
+  currency        String       @default("NGN")
+  paymentRef      String?
+  disputeReason   String?
+  resolvedById    String?
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  releasedAt      DateTime?
+  refundedAt      DateTime?
+  bookingId       String?      @unique
+  auctionId       String?      @unique
+  realEstateId    String?
+  marketplaceId   String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  buyer       User               @relation("EscrowBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  seller      User               @relation("EscrowSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  booking     Booking?           @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  auction     Auction?           @relation(fields: [auctionId], references: [id], onDelete: SetNull)
+  realEstate  RealEstateListing? @relation(fields: [realEstateId], references: [id], onDelete: SetNull)
+  marketplace MarketplaceItem?   @relation(fields: [marketplaceId], references: [id], onDelete: SetNull)
+  logs        TransactionLog[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// LEGAL
+// ─────────────────────────────────────────
+
+model LegalEntry {
+  id              String           @id @default(cuid())
+  authorId        String
+  type            LegalEntryType
+  status          LegalEntryStatus @default(PENDING_MODERATION)
+  title           String
+  content         String           @db.Text
+  barNumber       String?
+  specialty       String[]
+  yearsExperience Int?
+  location        String?
+  phone           String?
+  website         String?
+  moderatedById   String?
+  moderatedAt     DateTime?
+  rejectionReason String?
+  publishedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  chatRooms ChatRoom[]
+
+  @@index([authorId])
+  @@index([type])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────
+// REAL-TIME CHAT
+// ─────────────────────────────────────────
+
+model ChatRoom {
+  id            String   @id @default(cuid())
+  realEstateId  String?
+  hotelId       String?
+  shortletId    String?
+  marketplaceId String?
+  legalEntryId  String?
+  createdAt     DateTime @default(now())
+
+  realEstate   RealEstateListing? @relation(fields: [realEstateId], references: [id], onDelete: Cascade)
+  hotel        Hotel?             @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  shortlet     Shortlet?          @relation(fields: [shortletId], references: [id], onDelete: Cascade)
+  marketplace  MarketplaceItem?   @relation(fields: [marketplaceId], references: [id], onDelete: Cascade)
+  legalEntry   LegalEntry?        @relation(fields: [legalEntryId], references: [id], onDelete: Cascade)
+  participants ChatRoomParticipant[]
+  messages     Message[]
+
+  @@index([realEstateId])
+  @@index([hotelId])
+  @@index([shortletId])
+  @@index([marketplaceId])
+}
+
+model ChatRoomParticipant {
+  id         String    @id @default(cuid())
+  roomId     String
+  userId     String
+  joinedAt   DateTime  @default(now())
+  lastReadAt DateTime?
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  roomId    String
+  senderId  String
+  content   String        @db.Text
+  status    MessageStatus @default(SENT)
+  editedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime      @default(now())
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([roomId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// TRANSACTION LOG (Immutable Audit Trail)
+// ─────────────────────────────────────────
+
+model TransactionLog {
+  id          String          @id @default(cuid())
+  userId      String
+  type        TransactionType
+  escrowId    String?
+  referenceId String?
+  amount      Decimal?        @db.Decimal(18, 2)
+  currency    String?
+  metadata    Json?
+  createdAt   DateTime        @default(now())
+
+  user   User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  escrow EscrowTransaction? @relation(fields: [escrowId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([type])
+  @@index([escrowId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────
+// OTP CODES (email verification + password reset)
+// ─────────────────────────────────────────
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String   // 6-digit hashed code
+  type      String   // VERIFY_EMAIL | RESET_PASSWORD
+  usedAt    DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, type])
+  @@index([expiresAt])
+}
