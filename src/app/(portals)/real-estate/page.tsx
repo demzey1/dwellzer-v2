@@ -15,9 +15,12 @@ async function getListings(params: Record<string, string>) {
   const statusFilter = { status: { in: ["LISTED", "SOLD"] as const } };
   const where: Record<string, unknown> = { ...statusFilter };
 
-  if (filters.type)         where.type         = filters.type;
-  if (filters.propertyType) where.propertyType  = filters.propertyType;
-  if (filters.city)         where.city          = { contains: filters.city, mode: "insensitive" };
+  if (filters.type)             where.type             = filters.type;
+  if (filters.propertyCategory) where.propertyCategory = filters.propertyCategory;
+  if (filters.propertyType)     where.propertyType     = filters.propertyType;
+  if (filters.country)          where.country          = { contains: filters.country, mode: "insensitive" };
+  if (filters.state)            where.state            = { contains: filters.state,   mode: "insensitive" };
+  if (filters.city)             where.city             = { contains: filters.city,    mode: "insensitive" };
   if (filters.isFurnished !== undefined) where.isFurnished = filters.isFurnished;
   if (filters.bedrooms)     where.bedrooms      = { gte: filters.bedrooms };
   if (filters.minPrice || filters.maxPrice) {

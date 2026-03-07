@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Building2, LogOut, LayoutDashboard, Shield, ShoppingBag, Hotel, Scale, Menu, X } from "lucide-react";
+import { Building2, LogOut, LayoutDashboard, Shield, ShoppingBag, Hotel, Scale, Menu, X, Gavel, MapPin } from "lucide-react";
 import type { DwelzerSession } from "@/types";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 
@@ -15,9 +15,11 @@ interface NavbarProps { session: DwelzerSession | null; }
 
 const topLinks = [
   { href: "/real-estate", label: "Real Estate",        icon: Building2  },
+  { href: "/shortlets",   label: "Shortlets",          icon: MapPin     },
+  { href: "/hotels",      label: "Hotels",             icon: Hotel      },
+  { href: "/legal",       label: "Legal",              icon: Scale      },
   { href: "/marketplace", label: "Marketplace",        icon: ShoppingBag },
-  { href: "/stays",       label: "Hotels & Shortlets", icon: Hotel       },
-  { href: "/legal",       label: "Legal",               icon: Scale       },
+  { href: "/auction",     label: "Auction",            icon: Gavel      },
 ];
 
 export function Navbar({ session }: NavbarProps) {

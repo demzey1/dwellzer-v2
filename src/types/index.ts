@@ -2,7 +2,7 @@
 
 import type {
   UserRole, UserTier, KycStatus, ListingStatus, ListingType,
-  PropertyType, BookingStatus, EscrowStatus, AuctionStatus,
+  PropertyType, PropertyCategory, BookingStatus, EscrowStatus, AuctionStatus,
   MarketplaceItemType, LegalEntryType, OrderStatus, DisputeStatus,
   LocationPrecision,
 } from "@prisma/client";

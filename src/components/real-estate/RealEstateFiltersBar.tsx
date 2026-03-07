@@ -1,33 +1,53 @@
 "use client";
+// DWELLZER — Real Estate Filters Bar
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { LocationPicker } from "@/components/ui/LocationPicker";
+import { PROPERTY_CATEGORIES } from "@/lib/property-types";
 
-const types = [{ value: "", label: "All" }, { value: "BUY", label: "For Sale" }, { value: "RENT", label: "For Rent" }];
-const propTypes = [
-  { value: "", label: "All Types" },
-  { value: "APARTMENT", label: "Apartment" },
-  { value: "HOUSE", label: "House" },
-  { value: "VILLA", label: "Villa" },
-  { value: "LAND", label: "Land" },
-  { value: "COMMERCIAL", label: "Commercial" },
+const types = [
+  { value: "", label: "All" },
+  { value: "BUY", label: "For Sale" },
+  { value: "RENT", label: "For Rent" },
 ];
 
 export function RealEstateFiltersBar({ current }: { current: Record<string, string> }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [selectedCategory, setSelectedCategory] = useState(current.propertyCategory ?? "");
 
   const updateFilter = useCallback((key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
-    else params.delete(key);
+    if (value) params.set(key, value); else params.delete(key);
     params.delete("page");
     router.push(`/real-estate?${params.toString()}`);
   }, [router, searchParams]);
 
+  const updateMultiple = useCallback((updates: Record<string, string>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    Object.entries(updates).forEach(([k, v]) => {
+      if (v) params.set(k, v); else params.delete(k);
+    });
+    params.delete("page");
+    router.push(`/real-estate?${params.toString()}`);
+  }, [router, searchParams]);
+
+  const subtypes = selectedCategory
+    ? PROPERTY_CATEGORIES.find((c) => c.value === selectedCategory)?.subtypes ?? []
+    : [];
+
+  const locationVal = {
+    country: current.country,
+    countryCode: current.countryCode,
+    state: current.state,
+    lga: current.lga,
+    area: current.city,
+  };
+
   return (
-    <div className="flex flex-wrap gap-3 items-center">
-      {/* Type toggle */}
-      <div className="flex rounded-lg overflow-hidden border border-border">
+    <div className="space-y-3">
+      {/* Row 1: Sale/Rent toggle */}
+      <div className="flex rounded-lg overflow-hidden border border-border w-fit">
         {types.map((t) => (
           <button
             key={t.value}
@@ -43,53 +63,77 @@ export function RealEstateFiltersBar({ current }: { current: Record<string, stri
         ))}
       </div>
 
-      {/* Property type */}
-      <select
-        value={current.propertyType ?? ""}
-        onChange={(e) => updateFilter("propertyType", e.target.value)}
-        className="dwelzer-input text-sm py-2"
-      >
-        {propTypes.map((t) => (
-          <option key={t.value} value={t.value}>{t.label}</option>
-        ))}
-      </select>
-
-      {/* City search */}
-      <input
-        type="text"
-        placeholder="Search city..."
-        defaultValue={current.city ?? ""}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") updateFilter("city", (e.target as HTMLInputElement).value);
-        }}
-        className="dwelzer-input text-sm py-2 w-40"
-      />
-
-      {/* Price range */}
-      <input
-        type="number"
-        placeholder="Min price"
-        defaultValue={current.minPrice ?? ""}
-        onBlur={(e) => updateFilter("minPrice", e.target.value)}
-        className="dwelzer-input text-sm py-2 w-32"
-      />
-      <input
-        type="number"
-        placeholder="Max price"
-        defaultValue={current.maxPrice ?? ""}
-        onBlur={(e) => updateFilter("maxPrice", e.target.value)}
-        className="dwelzer-input text-sm py-2 w-32"
-      />
-
-      {/* Clear */}
-      {Object.keys(current).length > 0 && (
-        <button
-          onClick={() => router.push("/real-estate")}
-          className="text-sm text-muted-foreground hover:text-gold transition-colors"
+      {/* Row 2: Category + Subtype */}
+      <div className="flex flex-wrap gap-3">
+        <select
+          value={selectedCategory}
+          onChange={(e) => {
+            setSelectedCategory(e.target.value);
+            updateMultiple({ propertyCategory: e.target.value, propertyType: "" });
+          }}
+          className="dwelzer-input text-sm py-2"
         >
-          Clear filters
-        </button>
-      )}
+          <option value="">All Categories</option>
+          {PROPERTY_CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>{c.label}</option>
+          ))}
+        </select>
+
+        {subtypes.length > 0 && (
+          <select
+            value={current.propertyType ?? ""}
+            onChange={(e) => updateFilter("propertyType", e.target.value)}
+            className="dwelzer-input text-sm py-2"
+          >
+            <option value="">All Types</option>
+            {subtypes.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {/* Row 3: Location + Price */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <LocationPicker
+          value={locationVal}
+          onChange={(loc) => {
+            updateMultiple({
+              country: loc.country ?? "",
+              countryCode: loc.countryCode ?? "",
+              state: loc.state ?? "",
+              lga: loc.lga ?? "",
+              city: loc.area ?? "",
+            });
+          }}
+          placeholder="Search location..."
+          className="w-64"
+        />
+
+        <input
+          type="number"
+          placeholder="Min price"
+          defaultValue={current.minPrice ?? ""}
+          onBlur={(e) => updateFilter("minPrice", e.target.value)}
+          className="dwelzer-input text-sm py-2 w-32"
+        />
+        <input
+          type="number"
+          placeholder="Max price"
+          defaultValue={current.maxPrice ?? ""}
+          onBlur={(e) => updateFilter("maxPrice", e.target.value)}
+          className="dwelzer-input text-sm py-2 w-32"
+        />
+
+        {Object.keys(current).length > 0 && (
+          <button
+            onClick={() => router.push("/real-estate")}
+            className="text-sm text-muted-foreground hover:text-gold transition-colors"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -56,13 +56,54 @@ enum ListingType {
   RENT
 }
 
-enum PropertyType {
-  APARTMENT
-  HOUSE
-  LAND
+enum PropertyCategory {
+  RESIDENTIAL
   COMMERCIAL
+  MIXED_USE
+  PUBLIC_UTILITY
+  INSTITUTION
+}
+
+enum PropertyType {
+  // Residential
+  RES_LAND
+  BUNGALOW_DETACHED
+  BUNGALOW_SEMI
+  DUPLEX_DETACHED
+  DUPLEX_SEMI
+  DUPLEX_TERRACE
+  FLAT_1ROOM
+  FLAT_2ROOM
+  FLAT_3ROOM
+  FLAT_4ROOM
+  SELF_CONTAINED
   VILLA
-  OFFICE
+  RES_OTHER
+  // Commercial
+  COM_LAND
+  GUESTHOUSE
+  HOTEL_PROPERTY
+  FARMLAND
+  RANCH
+  POULTRY
+  FISH_POND
+  OFFICE_SPACE
+  OFFICE_PLAZA
+  SHOP
+  COM_OTHER
+  // Mixed Use
+  ESTATE
+  MIX_OTHER
+  // Public Utility
+  PARK
+  GARDEN
+  GYM_HOUSE
+  PUB_OTHER
+  // Institution
+  SCHOOL
+  CHURCH
+  MOSQUE
+  INST_OTHER
 }
 
 enum BookingStatus {
@@ -181,6 +222,7 @@ model User {
   emailVerified DateTime?
   name          String?
   phone         String?
+  country       String?
   avatar        String?
   passwordHash  String?
   role          UserRole  @default(USER)
@@ -320,6 +362,7 @@ model RealEstateListing {
   title             String
   description       String            @db.Text
   type              ListingType
+  propertyCategory  PropertyCategory  @default(RESIDENTIAL)
   propertyType      PropertyType
   status            ListingStatus     @default(DRAFT)
   isDemo            Boolean           @default(false)

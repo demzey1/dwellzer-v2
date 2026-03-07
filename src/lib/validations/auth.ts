@@ -15,6 +15,8 @@ export const registerSchema = z.object({
     .regex(/[A-Z]/, "Must contain an uppercase letter")
     .regex(/[0-9]/, "Must contain a number"),
   phone: z.string().optional(),
+  country: z.string().optional(),
+  tier: z.enum(["DEALING","REALTOR","EXECUTIVE","DIRECTOR","LORD"]).default("DEALING"),
 });
 
 export const kycInitiateSchema = z.object({

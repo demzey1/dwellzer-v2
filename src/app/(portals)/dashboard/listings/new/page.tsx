@@ -1,5 +1,4 @@
 // DWELLZER — Create New Listing (Dashboard, protected)
-// Moved from /real-estate/list — only accessible through /dashboard/listings/new
 "use client";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -9,17 +8,10 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toaster";
 import { Check, ChevronRight, ChevronLeft, MapPin } from "lucide-react";
 import type { CreateListingInput } from "@/lib/validations/real-estate";
+import { PROPERTY_CATEGORIES, getSubtypesForCategory, type PropertyCategory } from "@/lib/property-types";
 
 const STEPS = ["Property Type", "Location", "Details", "Pricing", "Review"];
 
-const PROPERTY_TYPES = [
-  { value: "APARTMENT", label: "Apartment" },
-  { value: "HOUSE",     label: "House" },
-  { value: "VILLA",     label: "Villa" },
-  { value: "LAND",      label: "Land" },
-  { value: "COMMERCIAL",label: "Commercial" },
-  { value: "OFFICE",    label: "Office" },
-];
 const LISTING_TYPES = [
   { value: "BUY",  label: "For Sale" },
   { value: "RENT", label: "For Rent" },
@@ -34,6 +26,7 @@ export default function NewListingPage() {
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<PropertyCategory | "">("");
   const router = useRouter();
   const { toast } = useToast();
 
@@ -63,7 +56,7 @@ export default function NewListingPage() {
 
   // Validate current step fields before advancing
   const stepFields: (keyof CreateListingInput)[][] = [
-    ["type", "propertyType"],
+    ["type", "propertyCategory", "propertyType"],
     ["address", "city", "state", "country"],
     ["title", "description"],
     ["price", "currency"],
@@ -96,7 +89,12 @@ export default function NewListingPage() {
 
   const watchedType         = watch("type");
   const watchedPropertyType = watch("propertyType");
+  const watchedCategory     = watch("propertyCategory") as PropertyCategory | undefined;
   const watchedPrecision    = watch("locationPrecision");
+
+  const subtypesForCategory = selectedCategory
+    ? getSubtypesForCategory(selectedCategory as PropertyCategory)
+    : [];
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -149,22 +147,56 @@ export default function NewListingPage() {
                 {errors.type && <p className="text-destructive text-xs mt-1">{errors.type.message}</p>}
               </div>
 
+              {/* Category */}
               <div>
-                <p className="text-sm text-muted-foreground mb-3">Property Type</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {PROPERTY_TYPES.map((t) => (
-                    <label key={t.value} className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors text-sm ${
-                      watchedPropertyType === t.value
-                        ? "border-gold bg-gold/10 text-gold"
-                        : "border-border text-muted-foreground hover:border-gold/40"
+                <p className="text-sm text-muted-foreground mb-3">Property Category</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {PROPERTY_CATEGORIES.map((cat) => (
+                    <label key={cat.value} className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors text-sm ${
+                      selectedCategory === cat.value ? "border-gold bg-gold/10 text-gold" : "border-border text-muted-foreground hover:border-gold/40"
                     }`}>
-                      <input type="radio" value={t.value} {...register("propertyType", { required: "Select a property type" })} className="sr-only" />
-                      {t.label}
+                      <input
+                        type="radio"
+                        value={cat.value}
+                        {...register("propertyCategory", { required: "Select a category" })}
+                        className="sr-only"
+                        onChange={(e) => {
+                          setSelectedCategory(e.target.value as PropertyCategory);
+                          setValue("propertyCategory", e.target.value as any);
+                          setValue("propertyType", "" as any);
+                        }}
+                      />
+                      {cat.label}
                     </label>
                   ))}
                 </div>
-                {errors.propertyType && <p className="text-destructive text-xs mt-1">{errors.propertyType.message}</p>}
+                {errors.propertyCategory && <p className="text-destructive text-xs mt-1">{errors.propertyCategory.message}</p>}
               </div>
+
+              {/* Sub-type — shown after category is selected */}
+              {selectedCategory && subtypesForCategory.length > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-3">Property Type</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {subtypesForCategory.map((sub) => (
+                      <label key={sub.value} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors text-sm ${
+                        watchedPropertyType === sub.value ? "border-gold bg-gold/10 text-gold" : "border-border text-muted-foreground hover:border-gold/40"
+                      }`}>
+                        <input type="radio" value={sub.value} {...register("propertyType", { required: "Select a property type" })} className="sr-only" />
+                        {sub.label}
+                      </label>
+                    ))}
+                  </div>
+                  {watchedPropertyType?.endsWith("_OTHER") && (
+                    <input
+                      {...register("propertyOther")}
+                      placeholder="Please specify..."
+                      className="dwelzer-input w-full mt-3 text-sm"
+                    />
+                  )}
+                  {errors.propertyType && <p className="text-destructive text-xs mt-1">{errors.propertyType.message}</p>}
+                </div>
+              )}
             </div>
           )}
 

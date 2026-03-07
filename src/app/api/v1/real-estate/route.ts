@@ -12,9 +12,12 @@ export async function GET(req: NextRequest) {
     const filters = listingFiltersSchema.parse(params);
 
     const where: Record<string, unknown> = { status: { in: ["LISTED", "SOLD"] } };
-    if (filters.type)        where.type        = filters.type;
-    if (filters.propertyType) where.propertyType = filters.propertyType;
-    if (filters.city)        where.city        = { contains: filters.city, mode: "insensitive" };
+    if (filters.type)             where.type             = filters.type;
+    if (filters.propertyCategory) where.propertyCategory = filters.propertyCategory;
+    if (filters.propertyType)     where.propertyType     = filters.propertyType;
+    if (filters.country)          where.country          = { contains: filters.country, mode: "insensitive" };
+    if (filters.state)            where.state            = { contains: filters.state,   mode: "insensitive" };
+    if (filters.city)             where.city             = { contains: filters.city,    mode: "insensitive" };
     if (filters.isFurnished !== undefined) where.isFurnished = filters.isFurnished;
     if (filters.bedrooms)    where.bedrooms    = { gte: filters.bedrooms };
     if (filters.minPrice || filters.maxPrice) {

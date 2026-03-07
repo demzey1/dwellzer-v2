@@ -101,7 +101,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
 
       {/* Tabs */}
       <div className="flex gap-3 mb-8">
-        {[["ALL", "All Items", ""], ["STANDARD", "Buy Now", "🛍"], ["AUCTION", "Live Auctions", "🔨"]].map(([val, label, icon]) => (
+        {[["ALL", "All Items", ""], ["STANDARD", "Buy Now", "🛍"]].map(([val, label, icon]) => (
           <Link
             key={val}
             href={val === "ALL" ? "/marketplace" : `/marketplace?type=${val}`}
